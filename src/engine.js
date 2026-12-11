@@ -379,7 +379,7 @@ addEventListener('keydown', e => {
   if (e.target && (e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')) return;   // typing in a form (e.g. the finale's email box)
   if (mode==='finale'){ FINALE.key(e.code); if(e.code==='Space') e.preventDefault(); return; }
   if (mode==='soulbox'){ if(e.code==='Escape'){ closeSoulBox(); } else if(e.code==='Space'){ e.preventDefault(); sbTogglePlay(); } else if(e.code==='ArrowRight'){ sbNext(false); } else if(e.code==='ArrowLeft'){ sbPrev(); } return; }
-  if (mode==='load'){ primeAudio(); if (loaded>=total && titleReady){ mode='title'; titleFade=0; menuShown=false; playSfx('sfx_msel'); startMusicSync('title'); } return; }
+  if (mode==='load'){ primeAudio(); if (splashRunning()){ skipSplash(); return; } if (loaded>=total && titleReady){ mode='title'; titleFade=0; menuShown=false; playSfx('sfx_msel'); startMusicSync('title'); } return; }
   if (mode==='title'){
     primeAudio();
     if (e.code==='Escape'){ if(optionsOpen||cryptOpen){ optionsOpen=false; cryptOpen=false; playSfx('sfx_mtog'); } return; }
@@ -535,6 +535,7 @@ cv.addEventListener('pointerup',   e=>{ if(mode==='world') WORLDMODE.pup(canvasP
 // leaving the loading screen: runs inside a gesture the browser accepts, so music starts and fullscreen opens on the FIRST tap
 function beginFromLoad(){
   primeAudio();
+  if (splashRunning()){ skipSplash(); return; }
   if (!(loaded>=total && titleReady)) return;
   mode='title'; titleFade=0; menuShown=false; playSfx('sfx_msel');
   if (!startMusicSync('title')) playMusic('title');
@@ -3892,8 +3893,29 @@ function titleMenuAction(a){
   else if (a==='s-'){ sfxVol=Math.max(0,Math.round((sfxVol-0.1)*10)/10); if(sfxGain) sfxGain.gain.value=0.45*sfxVol; saveVols(); }
   else if (a==='s+'){ sfxVol=Math.min(1,Math.round((sfxVol+0.1)*10)/10); if(sfxGain) sfxGain.gain.value=0.45*sfxVol; saveVols(); }
 }
+// ---- studio splash: the Bad People Games lockup plays while the game loads, then hands off to the load screen ----
+const BPG_LOCKUP=new Image(); BPG_LOCKUP.src='./assets/bpg_lockup.webp';   // preloaded in index.html so it wins the race against the game's other downloads
+const SPLASH_DUR=2.5, SPLASH_FADE=0.4;
+let splashStart=0, splashEnd=0;
+function splashRunning(){ return !splashEnd; }
+function skipSplash(){ if(!splashEnd) splashEnd=performance.now(); }
+function drawSplash(){
+  const now=performance.now();
+  if(!splashStart){ const ok=BPG_LOCKUP.complete&&BPG_LOCKUP.naturalWidth; if(!window.__bootT) window.__bootT=now;
+    if(!ok){ if(now-window.__bootT>3500 || (BPG_LOCKUP.complete&&!BPG_LOCKUP.naturalWidth)){ splashEnd=now; return; } ctx.fillStyle='#0d0b1a'; ctx.fillRect(0,0,W,H); return; }   // wait for the lockup (max 3.5 s), never play an empty splash
+    splashStart=now; }
+  const t=(now-splashStart)/1000; if(t>=SPLASH_DUR){ splashEnd=now; return; }
+  const ein=Math.min(1,t/0.55), eout=t>SPLASH_DUR-0.5?Math.max(0,(SPLASH_DUR-t)/0.5):1, a=ein*ein*(3-2*ein)*eout;
+  ctx.fillStyle='#0d0b1a'; ctx.fillRect(0,0,W,H);
+  const g=ctx.createRadialGradient(W/2,H/2,10,W/2,H/2,380); g.addColorStop(0,'rgba(110,45,150,'+(0.38*a).toFixed(3)+')'); g.addColorStop(1,'rgba(13,11,26,0)'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  if(BPG_LOCKUP.complete&&BPG_LOCKUP.naturalWidth){
+    const pop=ein<1?(0.86+0.14*(1-Math.pow(1-ein,3))+0.035*Math.sin(ein*Math.PI)):1, lw=430*pop, lh=lw*BPG_LOCKUP.naturalHeight/BPG_LOCKUP.naturalWidth;
+    ctx.globalAlpha=a; ctx.drawImage(BPG_LOCKUP,W/2-lw/2,H/2-lh/2-4,lw,lh); ctx.globalAlpha=1;
+  }
+}
 function drawLoading(){
   ctx.setTransform(RS,0,0,RS,0,0);
+  if(splashRunning()){ drawSplash(); if(splashRunning()) return; }
   ctx.fillStyle='#0d0b1a'; ctx.fillRect(0,0,W,H);
   const pct=total>0?Math.min(1,loaded/total):0;
   ctx.textAlign='center';
@@ -3926,6 +3948,7 @@ function drawLoading(){
   } else {
     ctx.fillText(Math.round(pct*100)+'%', W/2, by2+44);
   }
+  const _lf=(performance.now()-splashEnd)/1000/SPLASH_FADE; if(_lf<1){ ctx.setTransform(RS,0,0,RS,0,0); ctx.fillStyle='rgba(13,11,26,'+(1-_lf).toFixed(3)+')'; ctx.fillRect(0,0,W,H); }
   ctx.textAlign='left';
   return;
   ctx.fillStyle='#0d0b1a_unused'; ctx.fillRect(0,0,W,H);

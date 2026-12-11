@@ -10,7 +10,7 @@ const SC=['#ff4b5c','#3f7bff','#33d16b','#a35cff','#ffd23c','#6b6b78','#4fd6c8',
 let ST=null,HOLY,REAP,DING,ICON;
 function load(){ if(ST) return;
   ST=SN.map(s=>L('./assets/stone_'+s+'.png')); HOLY=L('./assets/stone_holy.png');
-  REAP=L('./assets/sprites/chars_default_idle.png'); DING=L('./assets/sprites/chars_dingbat_idle.png'); ICON=L('./assets/bpg_icon.png'); }
+  REAP=L('./assets/sprites/chars_default_idle.png'); DING=L('./assets/sprites/chars_dingbat_idle.png'); ICON=L('./assets/bpg_icon_clear.png'); }
 const CINE=7.4;                        // cinematic length before the end card (seconds)
 const SOURCE='creapz.com', SB='https://ljgbttmvujhjvabtflcu.supabase.co', SBKEY='sb_publishable_NzouBwDj2VSsvH9EpWpP6g_ueDhyp36';
 const CONSENT='Joined the Bad People Games mailing list from the cReapZ demo on creapz.com (13+, unsubscribe anytime).';
