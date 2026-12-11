@@ -382,7 +382,7 @@
    ]
   },
   "crypt": {
-   "public": false,
+   "public": true,
    "acts": [
     "stmq4rrlrf",
     "stmq4rqfpr",
