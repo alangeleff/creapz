@@ -1,3 +1,4 @@
+const allow = require('./_auth');
 // api/genframe.js — Vercel serverless function (Node 18+)
 // Generates ONE sprite frame from a reference image + a pose prompt using
 // Google's Gemini 2.5 Flash Image ("Nano Banana"). The browser orchestrates
@@ -13,7 +14,7 @@ module.exports = async (req, res) => {
   // Allow the tool to call this even if it's served through a proxy/rewrite.
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Creapz-Key');
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
 
@@ -23,6 +24,7 @@ module.exports = async (req, res) => {
   try {
     let body = req.body;
     if (typeof body === 'string') body = JSON.parse(body || '{}');
+    if (!allow(req, res, body)) return;
     if (!body || typeof body !== 'object') body = {};
     const { imageBase64, mimeType = 'image/png', images, prompt, aspectRatio } = body;
 

@@ -1,3 +1,4 @@
+const allow = require('./_auth');
 // api/texture.js — texture + fringe generation.
 //   mode 'texture' (default): a seamless tileable surface material.
 //   mode 'fringe': a transparent-topped edge strip (grass blades / mossy rim / rocky teeth)
@@ -142,12 +143,13 @@ async function genFalUpscale(imageDataUri){ const key=process.env.FAL_KEY; if(!k
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Creapz-Key');
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   try {
     let body = req.body;
     if (typeof body === 'string') body = JSON.parse(body || '{}');
+    if (!allow(req, res, body)) return;
     if (!body || typeof body !== 'object') body = {};
     const { prompt, style } = body;
     const model = (body.model === 'fal') ? 'fal' : 'gemini';

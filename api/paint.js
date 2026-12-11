@@ -1,3 +1,4 @@
+const allow = require('./_auth');
 // api/paint.js — layout-guided painting with a high-resolution Gemini image model.
 // The prompt goes to the model as written (no sprite/magenta wrapper), so it suits maps and room paintings.
 // Body: { prompt, image?: dataURL (layout guide), refs?: [dataURL] (style references, max 2),
@@ -33,7 +34,7 @@ async function callGemini(model, key, parts, imageConfig) {
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Creapz-Key');
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   const key = process.env.GEMINI_API_KEY;
@@ -41,6 +42,7 @@ module.exports = async (req, res) => {
   try {
     let body = req.body;
     if (typeof body === 'string') body = JSON.parse(body || '{}');
+    if (!allow(req, res, body)) return;
     body = body || {};
     if (!body.prompt) return res.status(400).json({ error: 'prompt required' });
     const parts = [];

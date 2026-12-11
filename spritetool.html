@@ -25,7 +25,17 @@
  .pvwrap{text-align:center}
  .val{color:var(--lime);font-weight:700}
  .hint{font-size:11px;color:#7a7298;margin-top:4px}
-</style></head><body>
+</style><script>
+/* Paid AI routes need the builder password (same one used to commit). Adds it to every call and asks again if it's wrong. */
+(function(){const F=window.fetch.bind(window),K='creapz_commit_secret',RX=/\/api\/(texture|paint|genframe)(\?|$)/;
+function key(force){let s=null;try{s=localStorage.getItem(K)}catch(e){}if(force||!s){s=prompt('Builder password (your Vercel COMMIT_SECRET):','');if(s)try{localStorage.setItem(K,s)}catch(e){}}return s;}
+window.fetch=async function(u,o){const url=typeof u==='string'?u:(u&&u.url)||'';if(!RX.test(url))return F(u,o);
+ for(let i=0;i<2;i++){const k=key(i>0);if(!k)return new Response(JSON.stringify({error:'password needed'}),{status:403,headers:{'Content-Type':'application/json'}});
+  const h=new Headers((o&&o.headers)||{});h.set('X-Creapz-Key',k);const r=await F(u,Object.assign({},o,{headers:h}));
+  if(r.status!==403)return r;try{localStorage.removeItem(K)}catch(e){}}
+ return new Response(JSON.stringify({error:'wrong password'}),{status:403,headers:{'Content-Type':'application/json'}});};})();
+</script>
+</head><body>
 <h1>cReapZ · Sprite Forge</h1>
 <div class="sub">Drop AI-generated frames (any solid background) → cleaned, size-locked, feet-aligned, animatable, packed. Generate on a flat magenta bg for best keying.</div>
 
