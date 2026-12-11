@@ -218,7 +218,8 @@ try{
   devMode = localStorage.getItem('creapz_dev')===DEVKEY;
 }catch(e){}
 const STAGE_ZONE=['cem','cem','crypt','crypt'];        // stageIdx -> zone
-const STAGE_ACT=['cem1','cem2','crypt1','crypt2'];      // stageIdx -> act record id
+const STAGE_ACT=['cem1','cem2','crypt1','crypt2'];
+const DEMO_FINALE_AFTER='crypt2';   // the demo ends after this act (zone+act number); finale in src/finale.js      // stageIdx -> act record id
 let saves={slots:[null,null,null]}, slotIdx=-1;
 let prog={acts:{},heroAt:'cem'};               // alias of the bound slot
 try{ const s0=JSON.parse(localStorage.getItem(SAVEK)); if(s0&&Array.isArray(s0.slots)) saves={slots:[s0.slots[0]||null,s0.slots[1]||null,s0.slots[2]||null]}; }catch(e){}
@@ -287,7 +288,13 @@ function bootTest(){ banked=0; if(!chosen) chosen=creaperSkin||'default'; SFXLIS
 function enterWorld(fromAct){
   if(testMode){ try{ if(history.length>1) history.back(); else location.href='editor'; }catch(e){ location.href='editor'; } return; }
   paused=false; tally=null; fading=0; fadeIn=0.5; panelSel=0;
+  const _wonAct = !!(fromAct && p && p.won);
   if(fromAct){ prog.heroAt=STAGE_ZONE[stageIdx]||prog.heroAt; saveProg(); }
+  // demo finale: winning the last public act plays the ending (src/finale.js), then its "Back to the Realm" returns here
+  if(_wonAct && STAGE_ACT[stageIdx]===DEMO_FINALE_AFTER && window.FINALE){
+    mode='finale'; FINALE.enter({ctx,canvas:cv,keyart:TITLEBG,playSfx,back:()=>{ FINALE.leave(); enterWorld(false); }});
+    return;
+  }
   mode='world';
   WORLDMODE.enter({ctx,W,H,keys,isDing:isDing(chosen),getActs,zoneOpen,dev:devMode,playSfx,
     launch:(zone,ai)=>{ const si=(ZONE_STAGES[zone]||[])[ai]; if(si===undefined) return;
@@ -369,6 +376,8 @@ function release(code){
   keys[code]=false;
 }
 addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')) return;   // typing in a form (e.g. the finale's email box)
+  if (mode==='finale'){ FINALE.key(e.code); if(e.code==='Space') e.preventDefault(); return; }
   if (mode==='soulbox'){ if(e.code==='Escape'){ closeSoulBox(); } else if(e.code==='Space'){ e.preventDefault(); sbTogglePlay(); } else if(e.code==='ArrowRight'){ sbNext(false); } else if(e.code==='ArrowLeft'){ sbPrev(); } return; }
   if (mode==='load'){ primeAudio(); if (loaded>=total && titleReady){ mode='title'; titleFade=0; menuShown=false; playSfx('sfx_msel'); startMusicSync('title'); } return; }
   if (mode==='title'){
@@ -542,6 +551,7 @@ cv.addEventListener('pointerdown', e=>{
   primeAudio();
   const pt=canvasPt(e);
   if (mode==='world'){ WORLDMODE.pdown(pt); return; }
+  if (mode==='finale'){ FINALE.tap(pt); return; }
   if (mode==='stonepick'){ const inR=(rr)=>rr&&pt.x>rr.x&&pt.x<rr.x+rr.w&&pt.y>rr.y&&pt.y<rr.y+rr.h;
     if(inR(charToggleRect)){ toggleChar(); return; }
     if(inR(skinPrevRect)){ cycleSkin(-1); return; }
@@ -1394,7 +1404,7 @@ function loop(now){
   if (musicGain) musicGain.gain.value = (mode==='play' ? (paused?0.22:0.55) : 0.62) * musicVol;
   const moving = mode==='play' && !paused && p && !p.dead && !p.won && !p.winning && p.onGround && (p.state==='run'||p.state==='walk');
   setRunLoop(moving ? p.state : null);
-  if ((mode==='select'||mode==='title'||mode==='world') && AC && AC.state==='running' && musicKey!=='title') playMusic('title');
+  if ((mode==='select'||mode==='title'||mode==='world'||mode==='finale') && AC && AC.state==='running' && musicKey!=='title') playMusic('title');
   if (VZOOM!==1 && (mode!=='play' || (p && menuOpen()))) setView(1);
   if (testMode && mode==='load' && loaded>=total){ bootTest(); }
   if (mode==='load') drawLoading();
@@ -1407,6 +1417,7 @@ function loop(now){
     WORLDMODE.frame(dt, gt);
     if (fadeIn>0){ fadeIn-=dt; ctx.fillStyle='rgba(5,3,12,'+Math.min(1,fadeIn/0.5).toFixed(2)+')'; ctx.fillRect(0,0,W,H); }
   }
+  else if (mode==='finale'){ ctx.setTransform(RS,0,0,RS,0,0); FINALE.frame(dt); }
   else if (mode==='stonepick') drawStonePick();
   else if (mode==='controls') drawControls();
   else if (mode==='soulbox'){}
