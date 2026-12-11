@@ -522,7 +522,21 @@ let _ltap=0; document.addEventListener('touchend',e=>{ const n=Date.now(); if(n-
 // canvas taps (character select)
 function canvasPt(e){ const r=cv.getBoundingClientRect(); return { x:(e.clientX-r.left)/r.width*W, y:(e.clientY-r.top)/r.height*H }; }
 cv.addEventListener('pointermove', e=>{ if(mode==='world') WORLDMODE.pmove(canvasPt(e)); });
-cv.addEventListener('pointerup',   e=>{ if(mode==='world') WORLDMODE.pup(canvasPt(e)); });
+cv.addEventListener('pointerup',   e=>{ if(mode==='world') WORLDMODE.pup(canvasPt(e)); else if(mode==='load' && e.pointerType!=='mouse') beginFromLoad(); });
+// leaving the loading screen: runs inside a gesture the browser accepts, so music starts and fullscreen opens on the FIRST tap
+function beginFromLoad(){
+  primeAudio();
+  if (!(loaded>=total && titleReady)) return;
+  mode='title'; titleFade=0; menuShown=false; playSfx('sfx_msel');
+  if (!startMusicSync('title')) playMusic('title');
+  try{
+    const de=document.documentElement, fs=de.requestFullscreen||de.webkitRequestFullscreen;
+    if (matchMedia('(pointer:coarse)').matches && fs && !document.fullscreenElement){
+      const pr=fs.call(de,{navigationUI:'hide'});
+      if (pr&&pr.then) pr.then(()=>{ try{ screen.orientation.lock('landscape').catch(()=>{}); }catch(e2){} }).catch(()=>{});
+    }
+  }catch(e3){}
+}
 cv.addEventListener('pointercancel', e=>{ if(mode==='world') WORLDMODE.pup(canvasPt(e)); });
 cv.addEventListener('pointerdown', e=>{
   primeAudio();
@@ -535,16 +549,9 @@ cv.addEventListener('pointerdown', e=>{
     for(const r of stonePickRects){ if(pt.x>r.x&&pt.x<r.x+r.w&&pt.y>r.y&&pt.y<r.y+r.h){ stonePickSel=r.i; confirmStone(); return; } } return; }
   if (mode==='controls'){ for(const r of ctrlRects){ if(pt.x>r.x&&pt.x<r.x+r.w&&pt.y>r.y&&pt.y<r.y+r.h){ if(r.act==='__reset'){ padMap=Object.assign({},GP_DEFAULT); savePadMap(); playSfx('sfx_mtog'); } else if(r.act==='__done'){ ctrlDone(); } else { gpListen=r.act; playSfx('sfx_mtog'); } return; } } return; }
   if (mode==='load'){
-    if (loaded>=total && titleReady){
-      mode='title'; titleFade=0; menuShown=false; playSfx('sfx_msel'); startMusicSync('title');
-      try{
-        if (matchMedia('(pointer:coarse)').matches && document.documentElement.requestFullscreen){
-          document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>{
-            try{ screen.orientation.lock('landscape').catch(()=>{}); }catch(e2){}
-          }).catch(()=>{});
-        }
-      }catch(e3){}
-    }
+    // On touch, browsers only allow sound and fullscreen from the finger LIFT (pointerup), not the touch-down.
+    // So a touch is handled in the pointerup listener below; a mouse click counts on press.
+    if (e.pointerType==='mouse') beginFromLoad();
     return;
   }
   if (mode==='title'){
@@ -745,7 +752,9 @@ function drawControls(){
 }
 let slotSel=0, slotConfirm=-1, confSel=1, selMode='new', slotRects=[], delRects=[], confRects=[], selDoneRect=null;
 let TIMG=null;
-const TITLEBG=new Image(); TITLEBG.src='./assets/title_keyart.png?v='+ASSET_VER;
+const TITLEBG=new Image(); TITLEBG.src='./assets/title_keyart_v2.jpg?v='+ASSET_VER;
+// key art is drawn cover-fit (never stretched); TITLE_ANCHOR is how much of the overflow is cut from the top (0 = keep the top edge)
+const TITLE_ANCHOR=0.08;
 const FLAME_FX=new Image(); FLAME_FX.src='./assets/fx_flame.png?v='+ASSET_VER; const FLAME_N=6;
 const RUBY_ORB=new Image(); RUBY_ORB.src='./assets/fx_ruby_orb_v2.png?v='+ASSET_VER;
 const CHAOS_FRAGS=[]; for(let i=1;i<=9;i++){ const im=new Image(); im.src='./assets/fx_chaosfrag'+i+'_v3.png?v='+ASSET_VER; CHAOS_FRAGS.push(im); }
@@ -813,6 +822,7 @@ document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) setTime
 window.addEventListener('focus', resumeAudio);
 window.addEventListener('pageshow', resumeAudio);
 document.addEventListener('pointerdown', resumeAudio, true);
+document.addEventListener('pointerup', resumeAudio, true);
 document.addEventListener('keydown', resumeAudio, true);
 let sfxBuf={}, sfxGain=null;
 async function loadSfx(key){
@@ -3764,16 +3774,19 @@ function drawTitle(){
   ctx.setTransform(RS,0,0,RS,0,0);
   camX=0;
   // full-screen key art (Vivid baked into the asset)
-  if (TITLEBG && TITLEBG.complete && TITLEBG.naturalWidth){ ctx.globalAlpha=titleFade; ctx.drawImage(TITLEBG,0,0,W,H); ctx.globalAlpha=1; }
+  if (TITLEBG && TITLEBG.complete && TITLEBG.naturalWidth){ ctx.globalAlpha=titleFade; const _iw=TITLEBG.naturalWidth,_ih=TITLEBG.naturalHeight,_s=Math.max(W/_iw,H/_ih); ctx.drawImage(TITLEBG,(W-_iw*_s)/2,(H-_ih*_s)*TITLE_ANCHOR,_iw*_s,_ih*_s); ctx.globalAlpha=1; }
   else { skyBG(); drawFence(); ctx.fillStyle='#1d1730'; ctx.fillRect(0,GROUND,W,H-GROUND); }
   ctx.textAlign='center';
   if(!menuShown && !cryptOpen && !optionsOpen){
     // ATTRACT: high logo + subtitle, above the heroes
     ctx.globalAlpha=titleFade;
-    ctx.font="64px Frijole, Creepster, sans-serif";
-    ctx.fillStyle='rgba(8,5,16,.85)'; ctx.fillText('cReapZ', W/2+3, 86);
-    ctx.fillStyle='#c8fb50'; ctx.fillText('cReapZ', W/2, 83);
-    ctx.save(); ctx.shadowColor='#000'; ctx.shadowBlur=7; ctx.font="700 15px Inter, system-ui, sans-serif"; ctx.fillStyle='#e7d3a0'; ctx.fillText('The Myth of Ascension', W/2, 108); ctx.restore();
+    // logo sits top-left so the key art's heroes and Lucifer stay clear (the menu's mini logo lives in the same corner)
+    const _sc=ctx.createRadialGradient(0,0,0,0,0,360); _sc.addColorStop(0,'rgba(5,3,12,.62)'); _sc.addColorStop(1,'rgba(5,3,12,0)'); ctx.fillStyle=_sc; ctx.fillRect(0,0,360,200);
+    ctx.textAlign='left'; ctx.font="50px Frijole, Creepster, sans-serif";
+    ctx.fillStyle='rgba(8,5,16,.85)'; ctx.fillText('cReapZ', 27, 71);
+    ctx.fillStyle='#c8fb50'; ctx.fillText('cReapZ', 24, 68);
+    ctx.save(); ctx.shadowColor='#000'; ctx.shadowBlur=7; ctx.font="700 15px Inter, system-ui, sans-serif"; ctx.fillStyle='#e7d3a0'; ctx.fillText('The Myth of Ascension', 28, 92); ctx.restore();
+    ctx.textAlign='center';
     ctx.globalAlpha=1;
   } else if(!cryptOpen && !optionsOpen){
     // MENU: bottom scrim + mini corner logo
@@ -3791,7 +3804,7 @@ function drawTitle(){
     const pu=0.5+0.5*Math.sin(gt*3.5);
     ctx.fillStyle='rgba(234,230,255,'+(0.35+0.6*pu).toFixed(2)+')';
     ctx.font='600 19px sans-serif';
-    ctx.fillText('PRESS ANY BUTTON', W/2, 312);
+    ctx.save(); ctx.shadowColor='#000'; ctx.shadowBlur=8; ctx.fillText('PRESS ANY BUTTON', W/2, H-26); ctx.restore();
   } else {
     const items=[['Play','play'],['Options','options'],['Soul Box','soulbox']];
     const bw2=150, bh2=44, gap2=16, x0=W/2-(items.length*bw2+(items.length-1)*gap2)/2;
